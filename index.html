@@ -7,11 +7,12 @@
 <style>
   :root{--azul:#063358;--red:#ED1C24;--steel:#95ABC6;--grafito:#20272E;--ink:#20272E;--ink-2:#647180;
     --line:#D9E0E7;--bg:#F4F7F9;--surface:#FFFFFF;--surface-2:#F4F7F9;--red-tint:#FBE7E8;--red-ink:#C81620;--steel-tint:#EAEFF4;
+    --teal:#168C91;--teal-tint:#E1F0F0;
     --r:8px;--sans:"Inter",Arial,"Helvetica Neue",sans-serif;}
   :root[data-theme="dark"]{--azul:#9db9d6;--red:#ff5a52;--steel:#6f8ba8;--grafito:#161c22;--ink:#eef2f6;--ink-2:#98a6b6;
-    --line:#333d49;--bg:#161c22;--surface:#1e262e;--surface-2:#222c35;--red-tint:#3a1f22;--red-ink:#ff8079;--steel-tint:#26313c;}
+    --line:#333d49;--bg:#161c22;--surface:#1e262e;--surface-2:#222c35;--red-tint:#3a1f22;--red-ink:#ff8079;--steel-tint:#26313c;--teal:#45b3b8;--teal-tint:#123033;}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--azul:#9db9d6;--red:#ff5a52;--steel:#6f8ba8;--grafito:#161c22;
-    --ink:#eef2f6;--ink-2:#98a6b6;--line:#333d49;--bg:#161c22;--surface:#1e262e;--surface-2:#222c35;--red-tint:#3a1f22;--red-ink:#ff8079;--steel-tint:#26313c;}}
+    --ink:#eef2f6;--ink-2:#98a6b6;--line:#333d49;--bg:#161c22;--surface:#1e262e;--surface-2:#222c35;--red-tint:#3a1f22;--red-ink:#ff8079;--steel-tint:#26313c;--teal:#45b3b8;--teal-tint:#123033;}}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
   .wrap{max-width:1180px;margin:0 auto;padding:24px 24px 56px}
@@ -59,6 +60,7 @@
   .tag.pend{background:var(--surface-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
   .tag.obs{background:var(--red-tint);color:var(--red-ink)}
   .tag.crit{background:var(--red);color:#fff}
+  .tag.parc{background:transparent;color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
   .grid{display:grid;gap:16px;margin-bottom:16px}
   .g-main{grid-template-columns:1.62fr 1fr}.g-2{grid-template-columns:1fr 1fr}
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
@@ -115,12 +117,14 @@
   :root:not([data-theme="light"]) .tt{background:#0b0f14}
   .tt .tw{font-weight:700;margin-bottom:3px}.tt .tr{display:flex;justify-content:space-between;gap:14px;font-variant-numeric:tabular-nums}.tt .tr .k{color:#bcd0e6}
   /* score RDI */
-  .rdiscore{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 12px}
+  .rdiscore{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:4px 0 12px}
   .rs{border:1px solid var(--line);border-radius:7px;padding:8px 6px;text-align:center}
   .rs .rv{font-size:22px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.1}
   .rs .rl{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2);margin-top:3px}
   .rs.bad{border-color:var(--red)}
   .rs.bad .rv{color:var(--red-ink)}
+  .rs.warn{border-color:var(--teal)}
+  .rs.warn .rv{color:var(--teal)}
   .linkbtn{margin-top:12px;background:var(--surface);border:1px solid var(--azul);color:var(--azul);border-radius:6px;
     padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:var(--sans);width:100%}
   .linkbtn:hover{background:var(--steel-tint)}
@@ -283,15 +287,20 @@ async function loadAll(){
 /* snapshot RDI a la fecha de corte (derivado del historial de fechas)
    st: resp=respondida · pend=pendiente vigente · venc=plazo vencido · nula */
 function rdiSnap(cut){
-  let em=0,res=0,nul=0,ven=0,pen=0; const items=[];
+  let em=0,res=0,parc=0,nul=0,ven=0,pen=0; const items=[];
   for(const x of D.rdis){ if(!x.env||x.env>cut)continue; em++;
     let st;
     if(x.estado==="nula"){nul++;st="nula";}
+    else if(x.estado==="parcial"){                 /* respuesta parcial: sigue abierta, NO es resuelta */
+      if(x.resp&&x.resp<=cut){parc++;st="parc";}    /* la respuesta parcial ya llegó a la fecha de corte */
+      else if(x.reqD&&x.reqD<cut){ven++;st="venc";} /* antes de la parcial: con plazo vencido */
+      else{pen++;st="pend";}                         /* antes de la parcial: aún en plazo */
+    }
     else if(x.resp&&x.resp<=cut){res++;st="resp";}
     else if(x.reqD&&x.reqD<cut){ven++;st="venc";}
     else{pen++;st="pend";}
     items.push(Object.assign({st:st},x)); }
-  return {em,res,nul,ven,pen,items};
+  return {em,res,parc,nul,ven,pen,items};
 }
 const ESTLAB={facturada:["Facturada","conf"],aprobada:["Aprobada","conf"],en_rev_ito:["En rev. ITO","curso"],
   en_rev_constructora:["En rev. constructora","curso"],presentada:["Presentada","curso"],
@@ -410,6 +419,7 @@ function exec(){const w=D.weeks[sel];const fo=firstOpen();const ej=w.real==null;
   const accT=closedWeeks().filter(x=>x.n<=w.n).reduce((a,x)=>{const p=D.prevByWeek[x.iso];return a+(p?(p.pit.acc||0)+(p.sub.acc||0):0);},0);
   if(accT>0)foot.push(accT+' accidente'+(accT>1?'s':'')+' acumulado'+(accT>1?'s':''));
   if(snap.pen>0)foot.push(snap.pen+' RDI pendientes');
+  if(snap.parc>0)foot.push(snap.parc+' RDI con respuesta parcial');
   if(w.ecReemb)foot.push('reembolsables menores en gestión de OC');
   $('exec').innerHTML=`<div class="eyebrow">Foco de la semana</div><h2>${$('headMsg').textContent.replace(/\.$/,'')}</h2>`+
     items.map(it=>`<div class="risk"><div class="rl"><div class="t">${it[0]}</div><div class="d">${it[1]}</div></div><span class="rtag ${it[2]}">${it[3]}</span></div>`).join('')+
@@ -494,31 +504,33 @@ function prevPanel(){const w=D.weeks[sel];const pv=D.prevByWeek[w.iso];
 }
 function rdiPanel(){const w=D.weeks[sel];const cut=dateCL(w.fin)||new Date();const s=rdiSnap(cut);
   const tot=Math.max(s.em,1);
-  $('rdiMsg').textContent=`${s.em} emitidas a la fecha · ${s.ven>0? s.ven+' con plazo vencido.':'sin plazos vencidos.'}`;
+  $('rdiMsg').textContent=`${s.em} emitidas a la fecha · ${s.ven>0? s.ven+' con plazo vencido':'sin plazos vencidos'}${s.parc>0? ' · '+s.parc+' con respuesta parcial':''}.`;
   $('rdiScore').innerHTML=
     `<div class="rs"><div class="rv">${s.em}</div><div class="rl">Emitidas</div></div>`+
     `<div class="rs"><div class="rv">${s.res}</div><div class="rl">Respondidas</div></div>`+
+    `<div class="rs${s.parc>0?' warn':''}"><div class="rv">${s.parc}</div><div class="rl">Parciales</div></div>`+
     `<div class="rs"><div class="rv">${s.pen}</div><div class="rl">Pendientes</div></div>`+
     `<div class="rs${s.ven>0?' bad':''}"><div class="rv">${s.ven}</div><div class="rl">Plazo vencido</div></div>`;
-  $('rdiBar').innerHTML= s.em? `<i style="width:${100*s.res/tot}%;background:var(--azul)"></i><i style="width:${100*s.pen/tot}%;background:var(--steel)"></i><i style="width:${100*s.ven/tot}%;background:var(--red)"></i><i style="width:${100*s.nul/tot}%;background:var(--line)"></i>`:`<i style="width:100%;background:var(--line)"></i>`;
-  $('rdiLeg').innerHTML=`<span><i class="sq" style="background:var(--azul)"></i>Respondidas · ${s.res}</span><span><i class="sq" style="background:var(--steel)"></i>Pendientes · ${s.pen}</span><span><i class="sq" style="background:var(--red)"></i>Vencidas · ${s.ven}</span><span><i class="sq" style="background:var(--line)"></i>Nulas · ${s.nul}</span>`;
+  $('rdiBar').innerHTML= s.em? `<i style="width:${100*s.res/tot}%;background:var(--azul)"></i><i style="width:${100*s.parc/tot}%;background:var(--teal)"></i><i style="width:${100*s.pen/tot}%;background:var(--steel)"></i><i style="width:${100*s.ven/tot}%;background:var(--red)"></i><i style="width:${100*s.nul/tot}%;background:var(--line)"></i>`:`<i style="width:100%;background:var(--line)"></i>`;
+  $('rdiLeg').innerHTML=`<span><i class="sq" style="background:var(--azul)"></i>Respondidas · ${s.res}</span><span><i class="sq" style="background:var(--teal)"></i>Parciales · ${s.parc}</span><span><i class="sq" style="background:var(--steel)"></i>Pendientes · ${s.pen}</span><span><i class="sq" style="background:var(--red)"></i>Vencidas · ${s.ven}</span><span><i class="sq" style="background:var(--line)"></i>Nulas · ${s.nul}</span>`;
 }
 /* ---- detalle RDI (overlay sobre la misma página) ---- */
 let rdiFilter='todas';
-const RDI_ST={resp:['Respondida','conf'],pend:['Pendiente','pend'],venc:['Vencida','crit'],nula:['Nula','pend']};
+const RDI_ST={resp:['Respondida','conf'],parc:['Parcial','parc'],pend:['Pendiente','pend'],venc:['Vencida','crit'],nula:['Nula','pend']};
 function openRdi(){rdiFilter='todas';$('rdiOvl').classList.add('open');renderRdiDetail();}
 function closeRdi(){const o=$('rdiOvl');if(o)o.classList.remove('open');}
 function renderRdiDetail(){
   const w=D.weeks[sel];const cut=dateCL(w.fin)||new Date();const s=rdiSnap(cut);
   $('ovlTitle').textContent=`Detalle de RDI · corte Semana ${w.n} (${w.fin||'—'})`;
-  const F=[['todas','Todas',s.em],['pend','Pendientes',s.pen],['venc','Vencidas',s.ven],['resp','Respondidas',s.res]];
+  const F=[['todas','Todas',s.em],['pend','Pendientes',s.pen],['venc','Vencidas',s.ven],['parc','Parciales',s.parc],['resp','Respondidas',s.res]];
   $('rdiFilters').innerHTML=F.map(f=>`<button class="fbtn${rdiFilter===f[0]?' on':''}" data-f="${f[0]}">${f[1]} · ${f[2]}</button>`).join('');
   $('rdiFilters').querySelectorAll('.fbtn').forEach(b=>b.addEventListener('click',()=>{rdiFilter=b.dataset.f;renderRdiDetail();}));
   const rows=rdiFilter==='todas'? s.items : s.items.filter(x=>x.st===rdiFilter);
   $('rdiTbody').innerHTML= rows.length? rows.map(x=>{
     const [lab,tag]=RDI_ST[x.st];
-    const dias= x.st==='resp'? (x.dias||((x.resp&&x.env)?Math.round((x.resp-x.env)/864e5):'—')) : '—';
-    const resp= (x.st==='resp'&&x.respS)? x.respS : '—';
+    const answered=(x.st==='resp'||x.st==='parc');
+    const dias= answered? (x.dias||((x.resp&&x.env)?Math.round((x.resp-x.env)/864e5):'—')) : '—';
+    const resp= (answered&&x.respS)? (x.respS+(x.st==='parc'?' (parcial)':'')) : '—';
     return `<tr${x.st==='venc'?' class="venc"':''}><td class="num">${x.n}</td><td>${x.mat||''}</td><td class="mut">${x.sec||'—'}</td><td class="mut">${x.esp||'—'}</td><td class="num">${x.envS||'—'}</td><td class="num">${x.reqS||'—'}</td><td class="num">${resp}</td><td class="r num">${dias}</td><td><span class="tag ${tag}">${lab}</span></td></tr>`;
   }).join('') : `<tr><td colspan="9" class="mut" style="padding:18px 10px;font-style:italic">Sin RDI en esta categoría a la fecha de corte.</td></tr>`;
 }
